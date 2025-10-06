@@ -2,42 +2,23 @@
 import { INSTITUCIONES_MAP } from '@/constants/instituciones'
 import { Select, SelectItem } from "@heroui/select"
 import { Input } from "@heroui/input"
-import React, { useEffect, useState, useMemo } from 'react'
-import { getEmpleados, updatePosicionEmpleado } from '@/services/empleadoService'
-import { Empleado } from '@/types/empleado'
+import React, { useMemo } from 'react'
+import { LiquidacionesProvider, useLiquidaciones } from '@/contexts/LiquidacionesContext'
 
-const Page = () => {
-    const [empleados, setEmpleados] = useState<Empleado[]>([]);
-    const [filtroInstitucion, setFiltroInstitucion] = useState<number | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [cuentasSeleccionadas, setCuentasSeleccionadas] = useState<{[empleadoId: string]: number}>({});
-    const [importes, setImportes] = useState<{[empleadoId: string]: string}>({});
-    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-
-    useEffect(() => {
-        cargarEmpleados();
-    }, []);
-
-    const cargarEmpleados = async () => {
-        try {
-            setLoading(true);
-            const data = await getEmpleados();
-            setEmpleados(data);
-            
-            // Seleccionar la primera cuenta por defecto para cada empleado
-            const cuentasDefault: {[empleadoId: string]: number} = {};
-            data.forEach(empleado => {
-                if (empleado.cuentas && empleado.cuentas.length > 0) {
-                    cuentasDefault[empleado.id] = 0; // Índice 0 = primera cuenta
-                }
-            });
-            setCuentasSeleccionadas(cuentasDefault);
-        } catch (error) {
-            console.error("Error al cargar empleados:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+function LiquidacionesContent() {
+    const {
+        empleados,
+        filtroInstitucion,
+        loading,
+        cuentasSeleccionadas,
+        importes,
+        draggedIndex,
+        setFiltroInstitucion,
+        setCuentaSeleccionada,
+        setImporte,
+        reordenarEmpleados,
+        setDraggedIndex
+    } = useLiquidaciones();
 
     const handleSelectionChange = (keys: any) => {
         const keysArray = Array.from(keys);
@@ -63,23 +44,15 @@ const Page = () => {
     const handleCuentaChange = (empleadoId: string, keys: any) => {
         const keysArray = Array.from(keys);
         if (keysArray.length === 0) {
-            const newCuentas = { ...cuentasSeleccionadas };
-            delete newCuentas[empleadoId];
-            setCuentasSeleccionadas(newCuentas);
+            setCuentaSeleccionada(empleadoId, null);
             return;
         }
         const selectedIndex = Number(keysArray[0]);
-        setCuentasSeleccionadas({
-            ...cuentasSeleccionadas,
-            [empleadoId]: selectedIndex
-        });
+        setCuentaSeleccionada(empleadoId, selectedIndex);
     };
 
     const handleImporteChange = (empleadoId: string, value: string) => {
-        setImportes({
-            ...importes,
-            [empleadoId]: value
-        });
+        setImporte(empleadoId, value);
     };
 
     const handleDragStart = (index: number) => {
@@ -96,35 +69,7 @@ const Page = () => {
             return;
         }
 
-        const newEmpleados = [...empleadosFiltrados];
-        const [draggedItem] = newEmpleados.splice(draggedIndex, 1);
-        newEmpleados.splice(dropIndex, 0, draggedItem);
-
-        // Actualizar posiciones en el estado local inmediatamente
-        const updatedEmpleados = newEmpleados.map((emp, index) => ({
-            ...emp,
-            posicion: index
-        }));
-
-        // Actualizar el estado completo de empleados
-        const allEmpleados = empleados.map(emp => {
-            const updated = updatedEmpleados.find(u => u.id === emp.id);
-            return updated || emp;
-        });
-        setEmpleados(allEmpleados);
-
-        // Actualizar posiciones en Firebase
-        try {
-            await Promise.all(
-                updatedEmpleados.map((emp, index) => 
-                    updatePosicionEmpleado(emp.id, index)
-                )
-            );
-            console.log("✅ Posiciones actualizadas en Firebase");
-        } catch (error) {
-            console.error("❌ Error al actualizar posiciones:", error);
-        }
-
+        await reordenarEmpleados(draggedIndex, dropIndex);
         setDraggedIndex(null);
     };
 
@@ -242,7 +187,13 @@ const Page = () => {
                 )}
             </div>
         </div>
-    )
+    );
 }
 
-export default Page
+export default function Page() {
+    return (
+        <LiquidacionesProvider>
+            <LiquidacionesContent />
+        </LiquidacionesProvider>
+    );
+}
