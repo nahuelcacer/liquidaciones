@@ -6,6 +6,8 @@ import { getEmpleados, updatePosicionEmpleado } from '@/services/empleadoService
 interface LiquidacionesContextType {
     empleados: Empleado[];
     filtroInstitucion: number | null;
+    filtroBancoPropio: number | null;
+    setFiltroBancoPropio: (institucionId: number | null) => void;
     loading: boolean;
     cuentasSeleccionadas: { [empleadoId: string]: number };
     importes: { [empleadoId: string]: string };
@@ -23,6 +25,7 @@ const LiquidacionesContext = createContext<LiquidacionesContextType | undefined>
 export function LiquidacionesProvider({ children }: { children: ReactNode }) {
     const [empleados, setEmpleados] = useState<Empleado[]>([]);
     const [filtroInstitucion, setFiltroInstitucion] = useState<number | null>(null);
+    const [filtroBancoPropio, setFiltroBancoPropio] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [cuentasSeleccionadas, setCuentasSeleccionadas] = useState<{ [empleadoId: string]: number }>({});
     const [importes, setImportes] = useState<{ [empleadoId: string]: string }>({});
@@ -118,10 +121,12 @@ export function LiquidacionesProvider({ children }: { children: ReactNode }) {
             value={{
                 empleados,
                 filtroInstitucion,
+                filtroBancoPropio,
                 loading,
                 cuentasSeleccionadas,
                 importes,
                 draggedIndex,
+                setFiltroBancoPropio,
                 setFiltroInstitucion,
                 setCuentaSeleccionada,
                 setImporte,
